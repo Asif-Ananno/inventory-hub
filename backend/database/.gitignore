@@ -1,0 +1,36 @@
+*.sqlite*
+# Laravel / PHP
+/vendor
+/node_modules
+
+# Environment
+.env
+.env.*
+Homestead.yaml
+Homestead.json
+
+# Storage / Cache / Logs
+/public/storage
+/storage/*.key
+/storage/framework/cache/data
+/storage/framework/sessions
+/storage/framework/views
+/storage/logs
+
+# IDE / Editor
+/.idea
+/.vscode
+*.sublime-project
+*.sublime-workspace
+
+# NPM / Yarn logs
+npm-debug.log
+yarn-error.log
+yarn-debug.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Composer
+composer.phar
