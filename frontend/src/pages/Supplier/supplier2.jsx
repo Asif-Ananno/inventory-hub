@@ -1,14 +1,23 @@
 import React, { useEffect, useState } from "react";
+import { useSidebar } from "../../context/SidebarContext";
 import PageHeader from "../../components/common/PageHeader";
-import MainLayout from '../../components/layout/MainLayout'
+import MainLayout from "../../components/layout/MainLayout";
 import SupplierTable from "./SupplierTable";
 import SupplierModal from "./SupplierModal";
 import Modal from "../../components/common/Modal";
-import SearchBar from '../../components/common/SearchBar'
+import SearchBar from "../../components/common/SearchBar";
 import Pagination from "../../components/common/Pagination";
-import { fetch_suppliers, create_suppliers, edit_suppliers, delete_suppliers} from "../../../api/rest";
+import Dropdown from "../../components/common/Dropdown";
+import SuppliersFilters from "./SuppliersFilters";
+import {
+  fetch_suppliers,
+  create_suppliers,
+  edit_suppliers,
+  delete_suppliers,
+} from "../../../api/rest";
 
 const SupplierPage = () => {
+  const { isSidebarOpen } = useSidebar();
   const [suppliers, setSuppliers] = useState([]);
   const [loading, setLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
@@ -16,29 +25,68 @@ const SupplierPage = () => {
   const [formData, setFormData] = React.useState({
     name: "",
     email: "",
-    phone:"",
-    address:"",
+    phone: "",
+    address: "",
   });
   const [mode, setMode] = React.useState("add");
-  const [page,setPage] = React.useState(1);
+  const [page, setPage] = React.useState(1);
   const [perPage, setPerPage] = useState(10); // rows per page
   const [isDeleteOpen, setIsDeleteOpen] = React.useState(false);
   const [supplierToDelete, setSupplierToDelete] = React.useState(null);
   const [paginationLinks, setPaginationLinks] = useState([]);
   const [pagination, setPagination] = useState(null);
   const [searchQuery, setSearchQuery] = useState(""); // if you want to filter
+  const [locationFilter, setLocationFilter] = useState("");
+  const [errors, setErrors] = useState({});
+  const [loadingTime, setLoadingTime] = useState(null);
+
+
+  const locationOptions = [
+    { label: "All Locations", value: "" },
+    { label: "Dhaka", value: "Dhaka" },
+    { label: "Chittagong", value: "Chittagong" },
+    { label: "Mohammadpur", value: "Mohammadpur" },
+    { label: "Shyamoli", value: "Shyamoli" },
+    { label: "Dinajpur", value: "Dinajpur" },
+    { label: "Uttara", value: "Uttara" },
+  ];
+
+  const statusOptions = [
+    { label: "All Status", value: "" },
+    { label: "Active", value: "active" },
+    { label: "Inactive", value: "inactive" },
+  ];
+
+  const categoryOptions = [
+    { label: "All Categories", value: "" },
+    { label: "Electronics", value: "electronics" },
+    { label: "Clothing", value: "clothing" },
+  ];
+  const perPageOptions = [
+    { label: "5", value: 5 },
+    { label: "10", value: 10 },
+    { label: "25", value: 25 },
+    { label: "50", value: 50 },
+  ];
 
   // fetch suppliers
-  const loadSuppliers = async (page = 1, limit = perPage) => {
+  const loadSuppliers = async (page = 1, limit = perPage, params={}) => {
+    const start = performance.now();
     setLoading(true);
     try {
-      const res = await fetch_suppliers(page, limit);
+      const res = await fetch_suppliers({
+      page,
+      per_page: limit,
+      ...params,
+    });
       setSuppliers(res.data);
       setPaginationLinks(res.links);
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
+      const end = performance.now(); // End timer
+      setLoadingTime((end - start).toFixed(2));
     }
   };
 
@@ -49,63 +97,36 @@ const SupplierPage = () => {
 
   // reload when perPage changes
   useEffect(() => {
-    loadSuppliers(1, perPage); // reset to page 1 when limit changes
+    loadSuppliers(1, perPage);
   }, [perPage]);
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
-    try {
-      const newSupplier = { ...formData };
-      if (mode === "add") {
-        setSuppliers(prev => [...prev, newSupplier]);
-        setIsOpen(false);
-        resetForm();
-        await create_suppliers(formData);
-        loadSuppliers();          
-      } else {
-        setSuppliers(prev => prev.map(s => s.id === selectedSupplier.id ? { ...selectedSupplier, ...formData } : s));
-        setIsOpen(false);
-        resetForm();
-        await edit_suppliers(selectedSupplier.id, formData);
-      }
-    } catch (err) {
-      console.error(err);
-      loadSuppliers(); 
+  e.preventDefault();
+  try {
+    // Clear previous errors
+    setErrors({});
+    
+    if (mode === "add") {
+      const response = await create_suppliers(formData);
+      loadSuppliers();
+      setIsOpen(false);
+      resetForm();
+    } else {
+      const response = await edit_suppliers(selectedSupplier.id, formData);
+      loadSuppliers();
+      setIsOpen(false);
+      resetForm();
     }
-  };
+  } catch (err) {
+    if (err.response && err.response.status === 422) {
+      // Laravel validation errors
+      setErrors(err.response.data.errors);
+    } else {
+      console.error("Error creating/updating supplier:", err);
+    }
+  }
+};
 
-  const supplierFields = [
-    {
-      label: "Supplier Name",
-      name: "name",
-      value: formData.name,
-      placeholder: "Enter supplier name",
-      required: true,
-      onChange: (e) => setFormData({ ...formData, name: e.target.value }),
-    },
-    {
-      label: "Email",
-      name: "email",
-      type: "email",
-      value: formData.email,
-      placeholder: "Enter email",
-      onChange: (e) => setFormData({ ...formData, email: e.target.value }),
-    },
-    {
-      label: "Contact Number",
-      name: "phone",
-      value: formData.phone,
-      placeholder: "Enter contact number",
-      onChange: (e) => setFormData({ ...formData, phone: e.target.value }),
-    },
-    {
-      label: "Address",
-      name: "address",
-      value: formData.address,
-      placeholder: "Enter address",
-      onChange: (e) => setFormData({ ...formData, address: e.target.value }),
-    },
-  ];
 
   const resetForm = () => {
     setFormData({
@@ -125,11 +146,11 @@ const SupplierPage = () => {
       name: supplier.name,
       email: supplier.email,
       phone: supplier.phone,
-      address: supplier.address
+      address: supplier.address,
     });
     setIsOpen(true);
-    console.log(supplier.id)
-  }
+    console.log(supplier.id);
+  };
 
   const handleDeleteClick = (supplier) => {
     setSupplierToDelete(supplier);
@@ -141,80 +162,108 @@ const SupplierPage = () => {
 
     try {
       setLoading(true);
-      await delete_suppliers(supplierToDelete.id); 
-      setSuppliers(prev => prev.filter(s => s.id !== supplierToDelete.id)); 
+      await delete_suppliers(supplierToDelete.id);
+      setSuppliers((prev) => prev.filter((s) => s.id !== supplierToDelete.id));
     } catch (error) {
       console.error(error);
       alert("Failed to delete supplier.");
     } finally {
       setLoading(false);
-      setIsDeleteOpen(false);      // close modal
-      setSupplierToDelete(null);   // reset selected supplier
+      setIsDeleteOpen(false); // close modal
+      setSupplierToDelete(null); // reset selected supplier
     }
   };
 
+  const handleClearFilter = () => {
+  loadSuppliers(1, perPage, {
+    search: "",
+    location: "",
+  });
+};
+
+
   return (
-    <MainLayout>
-      <div className="p-6">
-        <PageHeader
-          title="Suppliers"
-          subtitle="Manage, Add and edit supplier"
-          actions={
-            <button
-              onClick={() => setIsOpen(true)}
-              className="bg-blue-600 text-white px-4 py-2 rounded"
-            >
-              + Add Supplier
-            </button>
-          }
-        />
-        <div className="bg-white rounded-lg shadow p-6">
+    <div className="p-2">
+      <PageHeader
+        title="Supplier Management"
+        subtitle="Manage, Add and edit supplier"
+        actions={
+          <button
+            onClick={() => setIsOpen(true)}
+            className="bg-[#136dec] text-white px-4 py-2 rounded-lg hover:bg-blue-700"
+          >
+            + Add Supplier
+          </button>
+        }
+      />
+      <div className="bg-white rounded-lg shadow p-6">
+        {/* Max-width container */}
+        <div className="max-w-7xl mx-auto">
+          {/* Filters */}
           <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-4 gap-4">
-            <SearchBar
-              placeholder="Search suppliers..."
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-64 h-10 bg-gray-100 text-gray-700 border-0"
-              style={{ borderRadius: "0.5rem" }}
+            <SuppliersFilters
+              filters={{
+                location: locationOptions,
+                status: statusOptions,
+                category: categoryOptions,
+              }}
+              isSidebarOpen={isSidebarOpen}
+              onApplyFilter={(selectedFilters) => {
+                console.log("Apply Filters:", selectedFilters);
+                loadSuppliers(1, perPage, selectedFilters);
+              }}
+              onSearch={(text) => {
+                console.log("Search text:", text);
+                loadSuppliers(1, perPage, { search: text });
+              }}
+              onClearFilter={handleClearFilter}
             />
-
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-gray-600">Rows per page:</span>
-              <select
-                value={perPage}
-                onChange={(e) => setPerPage(Number(e.target.value))}
-                className="h-10 px-3 rounded-md border bg-gray-100"
-              >
-                <option value={5}>5</option>
-                <option value={10}>10</option>
-                <option value={25}>25</option>
-                <option value={50}>50</option>
-              </select>
-            </div>
           </div>
+          {loadingTime && (
+          <p className="text-sm text-gray-500 mb-2">
+            Data loaded in {loadingTime} ms
+          </p>
+        )}
 
+          {/* Table */}
           <SupplierTable
             suppliers={suppliers}
             loading={loading}
             onEdit={handleEdit}
             onDelete={handleDeleteClick}
-          /> 
-
-          <Pagination
-            links={paginationLinks}
-            onPageChange={(page) => loadSuppliers(page, perPage)}
           />
-        </div>   
+
+          {/* Rows per page + pagination */}
+          <div className="flex justify-end items-center gap-4 mt-4">
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-gray-600">Rows per page:</span>
+              <Dropdown
+                options={perPageOptions}
+                value={perPage}
+                onChange={(value) => setPerPage(value)}
+                className="w-20"
+                placeholder="Rows"
+              />
+            </div>
+            <Pagination
+              links={paginationLinks}
+              onPageChange={(page) => loadSuppliers(page, perPage)}
+            />
+          </div>
+        </div>
       </div>
 
-      <Modal
+      <SupplierModal
         isOpen={isOpen}
-        title={mode === "add" ? "Add Supplier" : "Edit Supplier"}
-        fields={supplierFields}
         onClose={() => {
           setIsOpen(false);
           resetForm();
         }}
+        mode={mode}
+        formData={formData}
+        setFormData={setFormData}
         onSubmit={handleSubmit}
+        errors={errors}
       />
 
       <Modal
@@ -238,10 +287,12 @@ const SupplierPage = () => {
           </div>
         }
       >
-        <p>Are you sure you want to delete <strong>{supplierToDelete?.name}</strong>?</p>
+        <p>
+          Are you sure you want to delete{" "}
+          <strong>{supplierToDelete?.name}</strong>?
+        </p>
       </Modal>
-
-    </MainLayout>
+    </div>
   );
 };
 

@@ -1,44 +1,59 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useSidebar } from "../../context/SidebarContext";
 import PageHeader from "../../components/common/PageHeader";
-import MainLayout from "../../components/layout/MainLayout";
 import SupplierTable from "./SupplierTable";
 import SupplierModal from "./SupplierModal";
 import Modal from "../../components/common/Modal";
-import SearchBar from "../../components/common/SearchBar";
 import Pagination from "../../components/common/Pagination";
 import Dropdown from "../../components/common/Dropdown";
 import SuppliersFilters from "./SuppliersFilters";
 import {
-  fetch_suppliers,
   create_suppliers,
   edit_suppliers,
   delete_suppliers,
 } from "../../../api/rest";
+import useSuppliers from "../../hooks/useSuppliers";
+import { useQueryClient } from "@tanstack/react-query";
 
 const SupplierPage = () => {
   const { isSidebarOpen } = useSidebar();
-  const [suppliers, setSuppliers] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const queryClient = useQueryClient();
+
+  // UI state
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(10);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [locationFilter, setLocationFilter] = useState("");
+
+  // modal & form state
   const [isOpen, setIsOpen] = useState(false);
-  const [selectedSupplier, setSelectedSupplier] = React.useState(null);
-  const [formData, setFormData] = React.useState({
+  const [mode, setMode] = useState("add");
+  const [selectedSupplier, setSelectedSupplier] = useState(null);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [supplierToDelete, setSupplierToDelete] = useState(null);
+  const [errors, setErrors] = useState({});
+
+  const [formData, setFormData] = useState({
     name: "",
     email: "",
     phone: "",
     address: "",
   });
-  const [mode, setMode] = React.useState("add");
-  const [page, setPage] = React.useState(1);
-  const [perPage, setPerPage] = useState(10); // rows per page
-  const [isDeleteOpen, setIsDeleteOpen] = React.useState(false);
-  const [supplierToDelete, setSupplierToDelete] = React.useState(null);
-  const [paginationLinks, setPaginationLinks] = useState([]);
-  const [pagination, setPagination] = useState(null);
-  const [searchQuery, setSearchQuery] = useState(""); // if you want to filter
-  const [locationFilter, setLocationFilter] = useState("");
-  const [errors, setErrors] = useState({});
 
+
+  const {
+    data,
+    isLoading,
+    isFetching,
+    error,
+} = useSuppliers({
+    page,
+    perPage,
+    search: searchQuery,
+    location: locationFilter,
+  });
+
+  // ---------------- Handlers ----------------
 
   const locationOptions = [
     { label: "All Locations", value: "" },
@@ -61,78 +76,32 @@ const SupplierPage = () => {
     { label: "Electronics", value: "electronics" },
     { label: "Clothing", value: "clothing" },
   ];
-  const perPageOptions = [
-    { label: "5", value: 5 },
-    { label: "10", value: 10 },
-    { label: "25", value: 25 },
-    { label: "50", value: 50 },
-  ];
-
-  // fetch suppliers
-  const loadSuppliers = async (page = 1, limit = perPage, params={}) => {
-    setLoading(true);
-    try {
-      const res = await fetch_suppliers({
-      page,
-      per_page: limit,
-      ...params,
-    });
-      setSuppliers(res.data);
-      setPaginationLinks(res.links);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // initial load
-  useEffect(() => {
-    loadSuppliers();
-  }, []);
-
-  // reload when perPage changes
-  useEffect(() => {
-    loadSuppliers(1, perPage);
-  }, [perPage]);
-
-  const handleSubmit = async (e) => {
-  e.preventDefault();
-  try {
-    // Clear previous errors
-    setErrors({});
-    
-    if (mode === "add") {
-      const response = await create_suppliers(formData);
-      loadSuppliers();
-      setIsOpen(false);
-      resetForm();
-    } else {
-      const response = await edit_suppliers(selectedSupplier.id, formData);
-      loadSuppliers();
-      setIsOpen(false);
-      resetForm();
-    }
-  } catch (err) {
-    if (err.response && err.response.status === 422) {
-      // Laravel validation errors
-      setErrors(err.response.data.errors);
-    } else {
-      console.error("Error creating/updating supplier:", err);
-    }
-  }
-};
-
 
   const resetForm = () => {
-    setFormData({
-      name: "",
-      email: "",
-      phone: "",
-      address: "",
-    });
+    setFormData({ name: "", email: "", phone: "", address: "" });
     setSelectedSupplier(null);
     setMode("add");
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setErrors({});
+
+    try {
+      if (mode === "add") {
+        await create_suppliers(formData);
+      } else {
+        await edit_suppliers(selectedSupplier.id, formData);
+      }
+
+      queryClient.invalidateQueries(["suppliers"]);
+      setIsOpen(false);
+      resetForm();
+    } catch (err) {
+      if (err.response?.status === 422) {
+        setErrors(err.response.data.errors);
+      }
+    }
   };
 
   const handleEdit = (supplier) => {
@@ -145,38 +114,33 @@ const SupplierPage = () => {
       address: supplier.address,
     });
     setIsOpen(true);
-    console.log(supplier.id);
-  };
-
-  const handleDeleteClick = (supplier) => {
-    setSupplierToDelete(supplier);
-    setIsDeleteOpen(true);
   };
 
   const handleDeleteConfirm = async () => {
     if (!supplierToDelete) return;
 
-    try {
-      setLoading(true);
-      await delete_suppliers(supplierToDelete.id);
-      setSuppliers((prev) => prev.filter((s) => s.id !== supplierToDelete.id));
-    } catch (error) {
-      console.error(error);
-      alert("Failed to delete supplier.");
-    } finally {
-      setLoading(false);
-      setIsDeleteOpen(false); // close modal
-      setSupplierToDelete(null); // reset selected supplier
-    }
+    await delete_suppliers(supplierToDelete.id);
+    queryClient.invalidateQueries(["suppliers"]);
+
+    setIsDeleteOpen(false);
+    setSupplierToDelete(null);
   };
 
   const handleClearFilter = () => {
-  loadSuppliers(1, perPage, {
-    search: "",
-    location: "",
-  });
-};
+    setPage(1);
+    setSearchQuery("");
+    setLocationFilter("");
+  };
 
+  // ---------------- UI ----------------
+
+  // if (isLoading) {
+  //   return <p className="p-4">Loading suppliers...</p>;
+  // }
+
+  // if (error) {
+  //   return <p className="p-4 text-red-500">Failed to load suppliers</p>;
+  // }
 
   return (
     <div className="p-2">
@@ -186,59 +150,65 @@ const SupplierPage = () => {
         actions={
           <button
             onClick={() => setIsOpen(true)}
-            className="bg-[#136dec] text-white px-4 py-2 rounded-lg hover:bg-blue-700"
+            className="bg-[#136dec] text-white text-sm px-4 py-2 rounded-lg hover:bg-blue-700"
           >
             + Add Supplier
           </button>
         }
       />
-      <div className="bg-white rounded-lg shadow p-6">
-        {/* Max-width container */}
-        <div className="max-w-7xl mx-auto">
-          {/* Filters */}
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-4 gap-4">
-            <SuppliersFilters
-              filters={{
-                location: locationOptions,
-                status: statusOptions,
-                category: categoryOptions,
-              }}
-              isSidebarOpen={isSidebarOpen}
-              onApplyFilter={(selectedFilters) => {
-                console.log("Apply Filters:", selectedFilters);
-                loadSuppliers(1, perPage, selectedFilters);
-              }}
-              onSearch={(text) => {
-                console.log("Search text:", text);
-                loadSuppliers(1, perPage, { search: text });
-              }}
-              onClearFilter={handleClearFilter}
-            />
-          </div>
 
-          {/* Table */}
-          <SupplierTable
-            suppliers={suppliers}
-            loading={loading}
-            onEdit={handleEdit}
-            onDelete={handleDeleteClick}
+      <div className="bg-white rounded-lg shadow p-6">
+        <div className="max-w-7xl mx-auto">
+          
+          <SuppliersFilters
+            filters={{
+              location: locationOptions,
+              status: statusOptions,
+              category: categoryOptions,
+            }}
+            isSidebarOpen={isSidebarOpen}
+            onApplyFilter={(selectedFilters) => {
+              setPage(1);
+              setLocationFilter(selectedFilters.location || "");
+              setSearchQuery(selectedFilters.search || "");
+            }}
+            onSearch={(text) => {
+              setPage(1);
+              setSearchQuery(text);
+            }}
+            onClearFilter={handleClearFilter}
           />
 
-          {/* Rows per page + pagination */}
+
+          <SupplierTable
+            suppliers={data?.data ?? []}
+            loading={isLoading || isFetching}
+            onEdit={handleEdit}
+            onDelete={(s) => {
+              setSupplierToDelete(s);
+              setIsDeleteOpen(true);
+            }}
+          />
+
           <div className="flex justify-end items-center gap-4 mt-4">
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-gray-600">Rows per page:</span>
-              <Dropdown
-                options={perPageOptions}
-                value={perPage}
-                onChange={(value) => setPerPage(value)}
-                className="w-20"
-                placeholder="Rows"
-              />
-            </div>
+            <Dropdown
+              options={[
+                { label: "5", value: 5 },
+                { label: "10", value: 10 },
+                { label: "25", value: 25 },
+                { label: "50", value: 50 },
+              ]}
+              value={perPage}
+              onChange={(v) => {
+                setPage(1);
+                setPerPage(v);
+              }}
+              className="w-20"
+            />
+
             <Pagination
-              links={paginationLinks}
-              onPageChange={(page) => loadSuppliers(page, perPage)}
+              links={data?.links ?? []}
+              onPageChange={(p) => setPage(p)}
             />
           </div>
         </div>
@@ -262,26 +232,16 @@ const SupplierPage = () => {
         title="Delete Supplier"
         onClose={() => setIsDeleteOpen(false)}
         footer={
-          <div className="flex justify-end gap-3">
-            <button
-              className="px-4 py-2 rounded-md border hover:bg-gray-100"
-              onClick={() => setIsDeleteOpen(false)}
-            >
-              Cancel
-            </button>
-            <button
-              className="px-4 py-2 rounded-md bg-red-600 text-white hover:bg-red-700"
-              onClick={handleDeleteConfirm}
-            >
-              Delete
-            </button>
-          </div>
+          <button
+            className="px-4 py-2 bg-red-600 text-white rounded"
+            onClick={handleDeleteConfirm}
+          >
+            Delete
+          </button>
         }
       >
-        <p>
-          Are you sure you want to delete{" "}
-          <strong>{supplierToDelete?.name}</strong>?
-        </p>
+        Are you sure you want to delete{" "}
+        <strong>{supplierToDelete?.name}</strong>?
       </Modal>
     </div>
   );

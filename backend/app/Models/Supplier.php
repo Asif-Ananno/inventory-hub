@@ -30,4 +30,10 @@ class Supplier extends Model
             }
         });
     }
+
+    public function purchaseBatches()
+    {
+        return $this->hasMany(PurchaseBatch::class);
+    }
+
 }

@@ -10,12 +10,10 @@ function Dropdown({
   disabled = false,
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [selected, setSelected] = useState(value || "");
   const [openUpward, setOpenUpward] = useState(false);
   const ref = useRef();
   const buttonRef = useRef();
 
-  // Close dropdown if clicked outside
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (ref.current && !ref.current.contains(e.target)) {
@@ -26,29 +24,25 @@ function Dropdown({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Toggle dropdown and decide direction BEFORE opening
   const handleToggleDropdown = () => {
     if (disabled) return;
 
-    if (!isOpen) {
-      if (buttonRef.current) {
-        const rect = buttonRef.current.getBoundingClientRect();
-        const viewportHeight = window.innerHeight;
-        const dropdownHeight = Math.min(options.length * 40, 240); // approximate dropdown height
-        setOpenUpward(viewportHeight - rect.bottom < dropdownHeight);
-      }
+    if (!isOpen && buttonRef.current) {
+      const rect = buttonRef.current.getBoundingClientRect();
+      const viewportHeight = window.innerHeight;
+      const dropdownHeight = Math.min(options.length * 40, 240);
+      setOpenUpward(viewportHeight - rect.bottom < dropdownHeight);
     }
 
     setIsOpen(!isOpen);
   };
 
   const handleSelect = (option) => {
-    setSelected(option.value);
     setIsOpen(false);
     if (onChange) onChange(option.value);
   };
 
-  const selectedLabel = options.find((opt) => opt.value === selected)?.label;
+  const selectedLabel = options.find((opt) => opt.value === value)?.label;
 
   return (
     <div ref={ref} className={`relative inline-block ${className}`}>
@@ -60,16 +54,15 @@ function Dropdown({
           disabled ? "opacity-50 cursor-not-allowed" : ""
         } ${buttonClassName}`}
       >
-        <span className={`${selectedLabel ? "text-gray-800" : "text-gray-400"}`}>
+        <span className={`${selectedLabel ? " text-sm text-gray-800" : "text-sm text-gray-400"}`}>
           {selectedLabel || placeholder}
         </span>
-        <span className="ml-2 text-gray-500">▾</span>
+        <span className="ml-2 text-sm text-gray-500">▾</span>
       </button>
 
-      {/* Dropdown menu */}
       {isOpen && (
         <ul
-          className={`absolute z-20 w-full bg-white border rounded shadow-lg max-h-60 overflow-auto transform transition-all duration-150 ease-out`}
+          className="absolute z-20 w-full bg-white border rounded shadow-lg max-h-60 overflow-auto"
           style={{
             [openUpward ? "bottom" : "top"]: "100%",
             marginTop: openUpward ? 0 : "0.25rem",
@@ -81,7 +74,7 @@ function Dropdown({
               key={opt.value}
               onClick={() => handleSelect(opt)}
               className={`px-4 py-2 hover:bg-gray-200 cursor-pointer ${
-                opt.value === selected ? "bg-gray-100 font-medium" : ""
+                opt.value === value ? "bg-gray-100 font-medium" : ""
               }`}
             >
               {opt.label}
@@ -92,5 +85,6 @@ function Dropdown({
     </div>
   );
 }
+
 
 export default Dropdown;

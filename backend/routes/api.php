@@ -5,6 +5,9 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\SupplierController;
 use App\Http\Controllers\Api\CategoriesController;
 use App\Http\Controllers\Api\LocationsController;
+use App\Http\Controllers\Api\ProductController;
+use App\Http\Controllers\Api\ProductVariantController;
+use App\Http\Controllers\Api\ProductPurchaseController;
 /*
 |--------------------------------------------------------------------------
 | API Routes
@@ -32,4 +35,17 @@ Route::prefix('v1')->group(function () {
 Route::prefix('v1')->group(function () {
     Route::apiResource('locations', LocationsController::class);
     Route::post('locations/{id}/restore', [LocationsController::class, 'restore']);
+});
+
+Route::prefix('v1')->group(function () {
+    Route::apiResource('products', ProductController::class);
+    Route::post('products/{id}/restore', [ProductController::class, 'restore']);
+});
+
+Route::prefix('v1')->group(function () {
+    Route::apiResource('productvariant', ProductVariantController::class);
+});
+
+Route::prefix('v1')->group(function () {
+    Route::apiResource('productpurchase', ProductPurchaseController::class);
 });

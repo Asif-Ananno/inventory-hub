@@ -9,7 +9,7 @@ function Table({ columns = [], data = [] }) {
             {columns.map((col, idx) => (
               <th
                 key={idx}
-                className={`px-4 py-2 text-left font-medium text-gray-700 ${col.className || ""}`}
+                className={`px-4 py-2 text-left text-sm font-medium text-gray-700 ${col.className || ""}`}
               >
                 {col.header}
               </th>
@@ -22,7 +22,7 @@ function Table({ columns = [], data = [] }) {
             <tr>
               <td
                 colSpan={columns.length}
-                className="text-center py-4 text-gray-500"
+                className="text-center text-sm py-4 text-gray-500"
               >
                 No data available
               </td>
@@ -36,7 +36,7 @@ function Table({ columns = [], data = [] }) {
                 {columns.map((col, colIndex) => (
                   <td
                     key={colIndex}
-                    className={`px-4 py-2 text-gray-700 ${col.className || ""}`}
+                    className={`px-4 py-2 text-sm text-gray-700 ${col.className || ""}`}
                   >
                     {col.render ? col.render(row) : row[col.accessor]}
                   </td>

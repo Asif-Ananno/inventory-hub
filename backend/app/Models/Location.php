@@ -33,4 +33,9 @@ class Location extends Model
             }
         });
     }
+    public function purchaseBatches()
+    {
+        return $this->hasMany(PurchaseBatch::class);
+    }
+
 }

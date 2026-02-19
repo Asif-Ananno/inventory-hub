@@ -1,5 +1,5 @@
 import API from "./axiosConfig";
-import { SUPPLIERS, CATEGORIES, LOCATIONS } from "./endpoints";
+import { SUPPLIERS, CATEGORIES, LOCATIONS, PRODUCTS } from "./endpoints";
 
 export const fetch_suppliers = async(params={})=>{
     try {
@@ -156,6 +156,48 @@ export const delete_locations = async(id) => {
         
     } catch (error) {
         console.error("Error deleting location",error);
+        throw error
+        
+    }
+};
+
+export const fetch_products = async(params={})=>{
+    try {
+        const response = await API.get(PRODUCTS,{
+            params:{
+                page: params.page ?? 1,
+                per_page: params.per_page ?? 5,
+                search: params.search ?? "",
+                category_id: params.category_id ?? "", 
+                // address: params.address ?? "", 
+            },
+        });
+        console.log("Response from fetch products: ", response )
+        return response.data;
+        
+    } catch (error) {
+        console.error("Error fetching products:", error);
+        throw error;       
+    }
+};
+
+export const create_products = async(data) => {
+    try {
+        const response = await API.post(PRODUCTS,data);
+        return response.data;
+    } catch (error) {
+        console.error("Error creating products",error);
+        throw error;       
+    }
+};
+
+export const edit_products = async(id,data) => {
+    try {
+        const response = await API.put(`${PRODUCTS}${id}`,data);
+        return response.data
+        
+    } catch (error) {
+        console.error("Error editing products",error);
         throw error
         
     }

@@ -88,6 +88,32 @@ export default function Sidebar({ isOpen }) {
             {isOpen && <span>Warehouses & Shops</span>}
           </NavLink>
         </li>
+        {/* <li>
+          <NavLink
+            to="/products"
+            className={({ isActive }) =>
+              `flex items-center gap-3 cursor-pointer p-2 rounded-lg ${
+                isActive ? "bg-blue-100 text-blue-700" : "hover:bg-gray-100"
+              }`
+            }
+          >
+            <Box size={20} />
+            {isOpen && <span>Products</span>}
+          </NavLink>
+        </li> */}
+        <li>
+          <NavLink
+            to="/addvariants"
+            className={({ isActive }) =>
+              `flex items-center gap-3 cursor-pointer p-2 rounded-lg ${
+                isActive ? "bg-blue-100 text-blue-700" : "hover:bg-gray-100"
+              }`
+            }
+          >
+            <Box size={20} />
+            {isOpen && <span>Add Variants</span>}
+          </NavLink>
+        </li>
                 
         </ul>
 
