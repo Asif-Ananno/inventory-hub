@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Supplier;
+use Illuminate\Support\Str;
 
 class SupplierController extends Controller
 {
@@ -33,25 +34,26 @@ class SupplierController extends Controller
     }
 
     public function store(Request $request)
-    {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'phone' => 'required|string|unique:suppliers,phone,NULL,id',
-            'email' => 'nullable|email|unique:suppliers,email,NULL,id',
-            'address' => 'nullable|string',
-        ], [
-            'phone.unique' => 'A supplier with this phone already exists.',
-            'email.unique' => 'This email is already used by another supplier.',
-        ]);
+        {
+            $validated = $request->validate([
+                'name' => 'required|string|max:255',
+                'phone' => 'required|string|unique:suppliers,phone',
+                'email' => 'nullable|email|unique:suppliers,email',
+                'address' => 'nullable|string',
+            ]);
 
-        $supplier = Supplier::create($validated);
+            // Create first
+            $supplier = Supplier::create($validated);
 
-        return response()->json([
-            'message' => 'Supplier created successfully',
-            'supplier' => $supplier
-        ], 201);
-    }
+            // Now safely generate code from real ID
+            $supplier->supplier_code = 'SUP-' . str_pad($supplier->id, 4, '0', STR_PAD_LEFT);
+            $supplier->save();
 
+            return response()->json([
+                'message' => 'Supplier created successfully',
+                'supplier' => $supplier
+            ], 201);
+        }
     public function show($id)
     {
         $supplier = Supplier::findOrFail($id);
@@ -59,7 +61,7 @@ class SupplierController extends Controller
 
     }
 
-   public function update(Request $request, $id)
+  public function update(Request $request, $id)
     {
         $supplier = Supplier::findOrFail($id);
 
@@ -68,10 +70,14 @@ class SupplierController extends Controller
             'phone' => 'required|string|unique:suppliers,phone,' . $supplier->id,
             'email' => 'nullable|email|unique:suppliers,email,' . $supplier->id,
             'address' => 'nullable|string',
+            'is_active' => 'nullable|boolean',
         ], [
             'phone.unique' => 'A supplier with this phone already exists.',
             'email.unique' => 'This email is already used by another supplier.',
         ]);
+
+        // Ensure supplier_code never changes
+        unset($validated['supplier_code']);
 
         $supplier->update($validated);
 

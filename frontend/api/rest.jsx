@@ -1,5 +1,5 @@
 import API from "./axiosConfig";
-import { SUPPLIERS, CATEGORIES, LOCATIONS, PRODUCTS } from "./endpoints";
+import { SUPPLIERS, CATEGORIES, LOCATIONS, PRODUCTS , VARIANT_BATCH, PURCHASE_PRODUCT} from "./endpoints";
 
 export const fetch_suppliers = async(params={})=>{
     try {
@@ -200,6 +200,16 @@ export const edit_products = async(id,data) => {
         console.error("Error editing products",error);
         throw error
         
+    }
+};
+
+export const purchase_product = async(data) => {
+    try {
+        const response = await API.post(PURCHASE_PRODUCT,data);
+        return response.data;
+    } catch (error) {
+        console.error("Error creating variant/batch",error);
+        throw error;       
     }
 };
 

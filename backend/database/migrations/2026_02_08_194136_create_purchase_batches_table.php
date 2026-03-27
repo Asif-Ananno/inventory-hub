@@ -19,7 +19,7 @@ return new class extends Migration
             $table->foreignId('supplier_id')
                   ->constrained()
                   ->cascadeOnDelete();
-            $table->foreignId('location')
+            $table->foreignId('location_id')
                   ->constrained()
                   ->cascadeOnDelete();
             $table->string('batch_code')->unique();

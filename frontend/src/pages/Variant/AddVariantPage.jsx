@@ -1,19 +1,20 @@
-import React, { useState, useEffect } from 'react';
-import LeftPanel from './LeftPanel';
-import RightPanel from './RightPanel';
-import useCategories from '../../hooks/useCategories';
-import { create_products, fetch_products, edit_products } from '../../../api/rest';
-import { Group, Panel, Separator } from 'react-resizable-panels';
+import React, { useState, useEffect } from "react";
+import LeftPanel from "./LeftPanel";
+import RightPanel from "./RightPanel";
+import useCategories from "../../hooks/useCategories";
+import { create_products, fetch_products, edit_products } from "../../../api/rest";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 function AddVariantPage() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
 
   const { data } = useCategories({
     page: 1,
-    perPage: 1000, // fetch all categories
+    perPage: 1000,
   });
 
   const categories = data?.data || [];
@@ -35,7 +36,7 @@ function AddVariantPage() {
   };
 
   useEffect(() => {
-    loadProducts(1, 1000);
+    loadProducts();
   }, []);
 
   const handleCreateProduct = async (formData) => {
@@ -43,16 +44,11 @@ function AddVariantPage() {
     try {
       await create_products(formData);
       await loadProducts();
-      setSelectedProduct(null);
     } catch (err) {
       console.error(err);
     } finally {
       setIsCreating(false);
     }
-  };
-
-  const handleSelectProduct = (product) => {
-    setSelectedProduct(product);
   };
 
   const handleEditProduct = async ({ id, ...formData }) => {
@@ -60,7 +56,6 @@ function AddVariantPage() {
     try {
       await edit_products(id, formData);
       await loadProducts();
-      setSelectedProduct(null);
     } catch (err) {
       console.error(err);
     } finally {
@@ -68,41 +63,52 @@ function AddVariantPage() {
     }
   };
 
+  
+
   return (
-    <Group orientation="horizontal" className="h-screen">
-      {/* LEFT PANEL - Resizable */}
-      <Panel defaultSize={400} minSize={20} maxSize={400}>
-        <div className="h-screen">
-          <LeftPanel
-          products={products}
-          categories={categories}
-          selectedProductId={selectedProduct?.id}
-          onSelectProduct={handleSelectProduct}
-          loading={loading}
-          onCreateProduct={handleCreateProduct}
-          onEditProduct={handleEditProduct}
-          onApplyFilter={(searchInput, selectedCategory) => {
-            loadProducts(1, 1000, {
-              search: searchInput,
-              category_id: selectedCategory,
-            });
-          }}
-        />
+  <div className="flex h-[calc(100vh-20px)] bg-gray-50 transition-all duration-300 ease-in-out">
 
-        </div>
-        
-      </Panel>
+  {/* LEFT PANEL */}
+  <div
+    className={`relative bg-white shadow-md transition-all duration-300 ease-in-out flex-shrink-0`}
+    style={{
+      flexBasis: isCollapsed ? '64px' : '28%',
+      minWidth: isCollapsed ? '64px' : '320px',
+    }}
+  >
+    {/* collapse button */}
+    <button
+      onClick={() => setIsCollapsed(prev => !prev)}
+      className="absolute -right-3 top-1/2 -translate-y-1/2 bg-white border rounded-full shadow p-1 z-10 hover:bg-gray-50 transition"
+    >
+      {isCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+    </button>
 
-      {/* DRAG HANDLE */}
-      <Separator className="w-1 bg-gray-200 hover:bg-blue-500 cursor-col-resize transition-colors duration-200" />
+    <LeftPanel
+      isCollapsed={isCollapsed}
+      products={products}
+      categories={categories}
+      selectedProductId={selectedProduct?.id}
+      selectedProduct={selectedProduct}
+      onSelectProduct={setSelectedProduct}
+      loading={loading}
+      onCreateProduct={handleCreateProduct}
+      onEditProduct={handleEditProduct}
+      onApplyFilter={(searchInput, selectedCategory) => {
+        loadProducts(1, 1000, {
+          search: searchInput,
+          category_id: selectedCategory,
+        });
+      }}
+    />
+  </div>
 
-      {/* RIGHT PANEL - Auto expands */}
-      <Panel>
-        <div className="h-full px-2">
-          <RightPanel selectedProduct={selectedProduct} />
-        </div>
-      </Panel>
-    </Group>
+  {/* RIGHT PANEL */}
+  <div className="flex-1 px-3 overflow-auto transition-all duration-300 ease-in-out">
+    <RightPanel selectedProduct={selectedProduct} />
+  </div>
+
+</div>
   );
 }
 

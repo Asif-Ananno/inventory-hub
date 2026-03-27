@@ -111,13 +111,13 @@ function LeftPanel({
           ))
         )}
       </div>
-      <Modal
-      isOpen={isModalOpen}
-      title="Add New Product"
-      fields={productFields}
-      onClose={() => setIsModalOpen(false)}
-      onSubmit={handleSubmit}
-    />
+          <Modal
+          isOpen={isModalOpen}
+          title="Add New Product"
+          fields={productFields}
+          onClose={() => setIsModalOpen(false)}
+          onSubmit={handleSubmit}
+        />
 
     </div>
   );

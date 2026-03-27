@@ -25,7 +25,6 @@ class ProductPurchaseController extends Controller
 
     public function store(Request $request)
 {
-    // Validate request
     $request->validate([
         'supplier_id'   => 'required|exists:suppliers,id',
         'location_id'   => 'required|exists:locations,id',
@@ -42,7 +41,6 @@ class ProductPurchaseController extends Controller
 
     foreach ($request->variants as $variantData) {
 
-        // Generate or reuse batch code
         $batchCode = $this->generateBatchCode(
             $request->supplier_id,
             $request->location_id,
@@ -50,24 +48,16 @@ class ProductPurchaseController extends Controller
             $request->purchase_date
         );
 
-        // Check if batch already exists for this variant to prevent duplicates
-        $exists = PurchaseBatch::where('product_variant_id', $variantData['product_variant_id'])
-            ->where('batch_code', $batchCode)
-            ->exists();
-
-        if ($exists) continue; // skip duplicate
-
         $batch = PurchaseBatch::create([
             'product_variant_id' => $variantData['product_variant_id'],
             'supplier_id'        => $request->supplier_id,
             'location_id'        => $request->location_id,
             'batch_code'         => $batchCode,
             'quantity'           => $variantData['quantity'],
-            'remaining_quantity' => $variantData['quantity'],
             'purchase_rate'      => $variantData['purchase_rate'],
             'sale_rate'          => $variantData['sale_rate'] ?? null,
             'purchase_date'      => $request->purchase_date,
-            'is_active'          => $request->is_active ?? true,
+            'is_active'          => isset($request->is_active) ? boolval($request->is_active) : true,
         ]);
 
         $createdBatches[] = $batch;
@@ -79,6 +69,8 @@ class ProductPurchaseController extends Controller
         'data'     => $createdBatches
     ], 201);
 }
+
+
 
      public function show($id)
     {
@@ -116,27 +108,92 @@ class ProductPurchaseController extends Controller
         ]);
     }
 
-    // ===== Private helper =====
-     /**
- * Generate or reuse batch code for a specific delivery
- * based on supplier, location, variant, and purchase date
- */
-private function generateBatchCode($supplierId, $locationId, $variantId, $purchaseDate)
+    public function storeVariantAndBatch(Request $request)
 {
-    // Check if batch already exists for this variant, supplier, location, and purchase date
-    $existingBatch = PurchaseBatch::where('supplier_id', $supplierId)
-        ->where('location_id', $locationId)
-        ->where('product_variant_id', $variantId)
-        ->where('purchase_date', $purchaseDate)
-        ->first();
+    // --- 1. Validate the request ---
+    $request->validate([
+        'product_id'   => 'required|exists:products,id',
+        'supplier_id'  => 'required|exists:suppliers,id',
+        'location_id'  => 'required|exists:locations,id',
+        'purchase_date'=> 'required|date',
+        'is_active'    => 'boolean',
+        'variants'     => 'required|array|min:1',
+        'variants.*.attributes'    => 'required|array',
+        'variants.*.quantity'      => 'required|integer|min:1',
+        'variants.*.purchase_rate' => 'required|numeric|min:0',
+        'variants.*.sale_rate'     => 'nullable|numeric|min:0',
+    ]);
 
-    if ($existingBatch) {
-        return $existingBatch->batch_code; // reuse existing batch code
+    $createdBatches = [];
+
+    foreach ($request->variants as $row) {
+
+        // --- 2. Check if variant exists, else create ---
+        $variant = ProductVariant::firstOrCreate(
+            [
+                'product_id' => $request->product_id,
+                'attributes' => $row['attributes'],
+            ],
+            [
+                'sku' => $this->generateSku($request->product_id, $row['attributes']),
+                'default_sale_price' => $row['sale_rate'] ?? null,
+                'is_active' => true,
+            ]
+        );
+
+        // --- 3. Generate human-readable batch code ---
+        $batchCode = $this->generateBatchCode(
+            $request->supplier_id,
+            $request->location_id,
+            $variant->id,
+            $request->purchase_date
+        );
+
+        // --- 4. Create purchase batch ---
+        $batch = PurchaseBatch::create([
+            'product_variant_id' => $variant->id,
+            'supplier_id'        => $request->supplier_id,
+            'location_id'        => $request->location_id,
+            'batch_code'         => $batchCode,
+            'quantity'           => $row['quantity'],
+            'purchase_rate'      => $row['purchase_rate'],
+            'sale_rate'          => $row['sale_rate'] ?? null,
+            'purchase_date'      => $request->purchase_date,
+            'is_active'          => isset($request->is_active) ? boolval($request->is_active) : true,
+        ]);
+
+        $createdBatches[] = $batch;
     }
 
-    // Generate new batch code
-    $number = PurchaseBatch::count() + 1; // simple incremental number
-    return 'LOT-' . str_pad($number, 4, '0', STR_PAD_LEFT);
+    // --- 5. Return response ---
+    return response()->json([
+        'message' => 'Variants and purchase batches created successfully',
+        'data'    => $createdBatches
+    ], 201);
 }
+
+    private function generateBatchCode($supplierId, $locationId, $variantId, $purchaseDate)
+    {
+        $datePart = date('Ymd', strtotime($purchaseDate));
+
+        do {
+            $randomSuffix = rand(100, 999); // ensures uniqueness
+            $batchCode = "S{$supplierId}-L{$locationId}-V{$variantId}-{$datePart}-{$randomSuffix}";
+        } while (PurchaseBatch::where('batch_code', $batchCode)->exists());
+
+        return $batchCode;
+    }
+
+ private function generateSku(string $productCode, array $attributes): string
+    {
+        $parts = [];
+
+        foreach ($attributes as $value) {
+            $parts[] = strtoupper(Str::slug($value, ''));
+        }
+
+        return strtoupper($productCode . '-' . implode('-', $parts));
+    }
+
 
 }

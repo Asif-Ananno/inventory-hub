@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\LocationsController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ProductVariantController;
 use App\Http\Controllers\Api\ProductPurchaseController;
+use App\Http\Controllers\Api\PurchaseController;
 /*
 |--------------------------------------------------------------------------
 | API Routes
@@ -48,4 +49,9 @@ Route::prefix('v1')->group(function () {
 
 Route::prefix('v1')->group(function () {
     Route::apiResource('productpurchase', ProductPurchaseController::class);
+    Route::post('/purchase-batch/variant-batch', [ProductPurchaseController::class, 'storeVariantAndBatch']);
+});
+
+Route::prefix('v1')->group(function () {
+    Route::post('/purchase', [PurchaseController::class, 'store']);
 });
